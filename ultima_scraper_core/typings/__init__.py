@@ -27,22 +27,22 @@ from ultima_scraper_core.typings.protocols import (
 )
 
 __all__ = [
-    # Protocols
-    "HasUltimaScraperAPI",
+    "HasAuth",
+    "HasAuths",
     "HasEngine",
+    "HasFindAuth",
     "HasRedis",
     "HasRedisManager",
-    "HasAuth",
     "HasSubscriptions",
-    "HasFindAuth",
-    "HasAuths",
-    # Type guards
-    "has_ultima_scraper_api",
+    # Protocols
+    "HasUltimaScraperAPI",
+    "has_auth_id",
+    "has_auths",
     "has_engine",
+    "has_find_auth",
     "has_redis",
     "has_redis_manager",
-    "has_auth_id",
     "has_subscriptions",
-    "has_find_auth",
-    "has_auths",
+    # Type guards
+    "has_ultima_scraper_api",
 ]

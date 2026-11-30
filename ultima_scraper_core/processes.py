@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import io
+import logging
 import os
 import signal
 import subprocess
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import IO, Any
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -55,11 +58,13 @@ async def run_blocking(function: Callable[..., Any], *args: Any, **kwargs: Any) 
         try:
             await finish_owned(task)
         except Exception:
-            pass
+            # The caller was cancelled; the thread's own failure is moot.
+            logger.debug("Cancelled blocking call also failed", exc_info=True)
         raise
 
 
-def _validate_output_bytes(output_bytes: int) -> None:
+def _validate_output_bytes(output_bytes: object) -> None:
+    """Reject anything but a positive int, including bool and untyped callers."""
     if (
         isinstance(output_bytes, bool)
         or not isinstance(output_bytes, int)
@@ -109,36 +114,43 @@ async def run_process(
         try:
             process = await finish_owned(spawn)
         except Exception:
+            logger.debug("Cancelled process spawn also failed", exc_info=True)
             raise asyncio.CancelledError from None
         _kill(process)
 
         # Pipe transports must keep draining until process exit even if the
         # caller was cancelled while create_subprocess_exec was still pending.
-        async def discard(stream):
-            while await stream.read(io.DEFAULT_BUFFER_SIZE):
+        async def discard(stream: asyncio.StreamReader | None) -> None:
+            while stream is not None and await stream.read(io.DEFAULT_BUFFER_SIZE):
                 pass
 
-        await finish_owned(
-            asyncio.gather(
-                process.wait(),
-                discard(process.stdout),
-                discard(process.stderr),
-                return_exceptions=True,
-            )
-        )
+        cleanup: list[asyncio.Task[int | None]] = [
+            asyncio.create_task(process.wait()),
+            asyncio.create_task(discard(process.stdout)),
+            asyncio.create_task(discard(process.stderr)),
+        ]
+        await finish_owned(asyncio.gather(*cleanup, return_exceptions=True))
         raise
 
     stdout = OutputTail(output_bytes)
     stderr = OutputTail(output_bytes)
 
-    async def drain(stream, tail, consumer=None):
-        consumer_error = None
+    async def drain(
+        stream: asyncio.StreamReader | None,
+        tail: OutputTail,
+        consumer: Callable[[bytes], None] | None = None,
+    ) -> None:
+        # Both pipes exist: the process was spawned with stdout/stderr=PIPE.
+        if stream is None:
+            return
+        consumer_error: Exception | None = None
         while chunk := await stream.read(io.DEFAULT_BUFFER_SIZE):
             tail.feed(chunk)
             if consumer is not None:
                 try:
                     consumer(chunk)
                 except Exception as exc:
+                    logger.debug("Output consumer failed; killing process", exc_info=True)
                     consumer_error = exc
                     consumer = None
                     _kill(process)
@@ -150,20 +162,21 @@ async def run_process(
         asyncio.create_task(drain(process.stderr, stderr)),
     ]
     waiter = asyncio.create_task(process.wait())
-    completion = asyncio.gather(waiter, *drains)
+    owned: list[asyncio.Task[int | None]] = [waiter, *drains]
+    completion = asyncio.gather(*owned)
     try:
         # Observe drain failures while the process is running; a failed parser
         # must not leave a writer blocked behind an undrained pipe.
         await asyncio.shield(completion)
     except BaseException:
         _kill(process)
-        await finish_owned(asyncio.gather(waiter, *drains, return_exceptions=True))
+        await finish_owned(asyncio.gather(*owned, return_exceptions=True))
         # Retrieve any parser exception from the shielded group as well.
         if completion.done() and not completion.cancelled():
             completion.exception()
         raise
     return ProcessResult(
-        process.returncode,
+        waiter.result(),
         bytes(stdout.data),
         bytes(stderr.data),
         stdout.truncated,
@@ -180,7 +193,7 @@ def run_process_sync(
     """Synchronous compatibility entry point with the same output bounds."""
     _validate_output_bytes(output_bytes)
     stdout, stderr = OutputTail(output_bytes), OutputTail(output_bytes)
-    errors = []
+    errors: list[Exception] = []
     with subprocess.Popen(
         args,
         stdin=subprocess.DEVNULL,
@@ -189,7 +202,7 @@ def run_process_sync(
         start_new_session=os.name == "posix",
     ) as process:
 
-        def kill():
+        def kill() -> None:
             try:
                 if os.name == "posix":
                     os.killpg(process.pid, signal.SIGKILL)
@@ -198,13 +211,20 @@ def run_process_sync(
             except ProcessLookupError:
                 pass
 
-        def drain(stream, tail, consumer=None):
+        def drain(
+            stream: IO[bytes] | None,
+            tail: OutputTail,
+            consumer: Callable[[bytes], None] | None = None,
+        ) -> None:
+            if stream is None:
+                return
             try:
                 while chunk := stream.read(io.DEFAULT_BUFFER_SIZE):
                     tail.feed(chunk)
                     if consumer is not None:
                         consumer(chunk)
             except Exception as exc:
+                logger.debug("Output drain failed; killing process", exc_info=True)
                 errors.append(exc)
                 kill()
 

@@ -11,6 +11,10 @@ import ipaddress
 import socket
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cryptography.x509 import SubjectAlternativeName
 
 _VALID_FOR = dt.timedelta(days=825)
 # Renewed this long before it expires.
@@ -41,10 +45,10 @@ def _names(extra: list[str]) -> list[str]:
     return seen
 
 
-def _subject_alternative_names(names: list[str]):
+def _subject_alternative_names(names: list[str]) -> SubjectAlternativeName:
     from cryptography import x509
 
-    entries = []
+    entries: list[x509.GeneralName] = []
     for name in names:
         try:
             entries.append(x509.IPAddress(ipaddress.ip_address(name)))

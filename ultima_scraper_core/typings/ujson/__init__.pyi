@@ -5,7 +5,7 @@ ujson is a C-based JSON encoder/decoder that's faster than the standard library.
 These type stubs provide proper type hints for better IDE support and type checking.
 """
 
-from typing import Any, IO, overload
+from typing import IO, Any, overload
 
 # loads() - Deserialize JSON string to Python object
 @overload
@@ -33,7 +33,6 @@ def loads(
     Returns:
         Parsed Python object (dict, list, str, int, float, bool, None)
     """
-    ...
 
 # dumps() - Serialize Python object to JSON string
 def dumps(
@@ -60,7 +59,6 @@ def dumps(
     Returns:
         JSON string
     """
-    ...
 
 # dump() - Serialize Python object to JSON file
 def dump(
@@ -86,7 +84,6 @@ def dump(
         sort_keys: Sort dictionary keys alphabetically
         indent: Number of spaces for pretty-printing (0 = compact)
     """
-    ...
 
 # load() - Deserialize JSON file to Python object
 def load(
@@ -103,7 +100,6 @@ def load(
     Returns:
         Parsed Python object (dict, list, str, int, float, bool, None)
     """
-    ...
 
 # encode() - Alias for dumps()
 def encode(
@@ -116,7 +112,6 @@ def encode(
     indent: int = 0,
 ) -> str:
     """Alias for dumps()."""
-    ...
 
 # decode() - Alias for loads()
 def decode(
@@ -124,4 +119,3 @@ def decode(
     precise_float: bool = False,
 ) -> Any:
     """Alias for loads()."""
-    ...

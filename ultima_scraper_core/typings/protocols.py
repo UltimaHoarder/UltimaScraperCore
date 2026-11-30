@@ -36,14 +36,14 @@ class HasEngine(Protocol):
 class HasRedis(Protocol):
     """Protocol for objects that have a Redis connection."""
 
-    redis: Redis[Any]
+    redis: Redis
 
 
 @runtime_checkable
 class HasRedisManager(Protocol):
     """Protocol for objects that have a RedisManager with get_redis method."""
 
-    def get_redis(self) -> Redis[Any]:
+    def get_redis(self) -> Redis:
         """Get Redis connection."""
         ...
 
