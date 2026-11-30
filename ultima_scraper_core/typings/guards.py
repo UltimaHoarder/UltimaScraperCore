@@ -1,12 +1,14 @@
 """Type guards for runtime type checking in UltimaScraper.
 
 Type guards provide runtime type narrowing while maintaining type safety.
+They are TypeIs guards, so a narrowed value keeps its declared type and
+gains the protocol rather than being replaced by it.
 They replace hasattr checks with proper type-safe alternatives.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypeGuard
+from typing import TYPE_CHECKING, Any, TypeIs
 
 if TYPE_CHECKING:
     from ultima_scraper_core.typings.protocols import (
@@ -21,7 +23,7 @@ if TYPE_CHECKING:
     )
 
 
-def has_ultima_scraper_api(obj: Any) -> TypeGuard[HasUltimaScraperAPI]:
+def has_ultima_scraper_api(obj: Any) -> TypeIs[HasUltimaScraperAPI]:
     """Check if object has UltimaScraperAPI wrapper instance.
 
     This is the centralized wrapper that provides access to all site APIs
@@ -36,7 +38,7 @@ def has_ultima_scraper_api(obj: Any) -> TypeGuard[HasUltimaScraperAPI]:
     return hasattr(obj, "ultima_scraper_api") and obj.ultima_scraper_api is not None
 
 
-def has_engine(obj: Any) -> TypeGuard[HasEngine]:
+def has_engine(obj: Any) -> TypeIs[HasEngine]:
     """Check if object has a database engine.
 
     Args:
@@ -48,7 +50,7 @@ def has_engine(obj: Any) -> TypeGuard[HasEngine]:
     return hasattr(obj, "engine") and obj.engine is not None
 
 
-def has_redis(obj: Any) -> TypeGuard[HasRedis]:
+def has_redis(obj: Any) -> TypeIs[HasRedis]:
     """Check if object has a Redis connection.
 
     Args:
@@ -60,7 +62,7 @@ def has_redis(obj: Any) -> TypeGuard[HasRedis]:
     return hasattr(obj, "redis") and obj.redis is not None
 
 
-def has_redis_manager(obj: Any) -> TypeGuard[HasRedisManager]:
+def has_redis_manager(obj: Any) -> TypeIs[HasRedisManager]:
     """Check if object has a RedisManager with get_redis method.
 
     Args:
@@ -72,7 +74,7 @@ def has_redis_manager(obj: Any) -> TypeGuard[HasRedisManager]:
     return hasattr(obj, "get_redis") and callable(obj.get_redis)
 
 
-def has_auth_id(obj: Any) -> TypeGuard[HasAuth]:
+def has_auth_id(obj: Any) -> TypeIs[HasAuth]:
     """Check if object has auth-like structure with id and username.
 
     Args:
@@ -84,7 +86,7 @@ def has_auth_id(obj: Any) -> TypeGuard[HasAuth]:
     return hasattr(obj, "id") and obj.id is not None
 
 
-def has_subscriptions(obj: Any) -> TypeGuard[HasSubscriptions]:
+def has_subscriptions(obj: Any) -> TypeIs[HasSubscriptions]:
     """Check if object has subscription management capabilities.
 
     Args:
@@ -100,7 +102,7 @@ def has_subscriptions(obj: Any) -> TypeGuard[HasSubscriptions]:
     )
 
 
-def has_find_auth(obj: Any) -> TypeGuard[HasFindAuth]:
+def has_find_auth(obj: Any) -> TypeIs[HasFindAuth]:
     """Check if API instance can find auth by ID.
 
     Args:
@@ -112,7 +114,7 @@ def has_find_auth(obj: Any) -> TypeGuard[HasFindAuth]:
     return hasattr(obj, "find_auth") and callable(obj.find_auth)
 
 
-def has_auths(obj: Any) -> TypeGuard[HasAuths]:
+def has_auths(obj: Any) -> TypeIs[HasAuths]:
     """Check if API instance has multiple auths.
 
     Args:
